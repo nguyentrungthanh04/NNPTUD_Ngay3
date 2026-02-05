@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container mt-5">
+    <h1 class="mb-4">Products Dashboard</h1>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="d-flex align-items-center">
+        <input type="text" id="searchInput" class="form-control me-2" placeholder="Tìm kiếm theo title..." style="width: 300px;">
+        <button id="exportBtn" class="btn btn-success me-2">Export CSV</button>
+        <button id="createBtn" class="btn btn-primary">Tạo sản phẩm mới</button>
+      </div>
+      <div>
+        <label for="itemsPerPage" class="form-label me-2">Số sản phẩm mỗi trang:</label>
+        <select id="itemsPerPage" class="form-select" style="width: auto;">
+          <option value="5" selected>5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+        </select>
+      </div>
+    </div>
+    <table class="table table-striped table-bordered" id="productsTable">
+      <thead class="table-dark">
+        <tr>
+          <th>ID</th>
+          <th>
+            Title 
+            <button class="btn btn-sm btn-outline-light ms-2 sort-btn" data-column="title">
+              <i class="bi bi-chevron-expand"></i>
+            </button>
+          </th>
+          <th>
+            Price 
+            <button class="btn btn-sm btn-outline-light ms-2 sort-btn" data-column="price">
+              <i class="bi bi-chevron-expand"></i>
+            </button>
+          </th>
+          <th>Category</th>
+          <th>Image</th>
+        </tr>
+      </thead>
+      <tbody id="productsTableBody">
+        <% products.forEach(product => { %>
+          <tr data-bs-toggle="tooltip" data-bs-placement="top" title="<%= product.description %>">
+            <td><%= product.id %></td>
+            <td><%= product.title %></td>
+            <td>$<%= product.price %></td>
+            <td><%= product.category.name %></td>
+            <td>
+              <% if (product.images && product.images.length > 0) { %>
+                <img src="<%= product.images[0] %>" alt="<%= product.title %>" class="img-thumbnail" style="width: 100px; height: 100px;">
+              <% } else { %>
+                No Image
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+    <div class="d-flex justify-content-between align-items-center mt-3">
+      <div>
+        <label for="itemsPerPage" class="form-label">Số sản phẩm mỗi trang:</label>
+        <select id="itemsPerPage" class="form-select" style="width: auto;">
+          <option value="5" selected>5</option>
+          <option value="10"on>
+          <option value="20">20</option>
+        </select>
+      </div>
+      <nav aria-label="Product pagination">
+        <ul class="pagination mb-0" id="paginationControls">
+          <!-- Pagination sẽ được render ở đây -->
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <!-- Modal -->
+  <div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="productModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="productModalLabel">Chi tiết sản phẩm</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="productForm">
+            <div class="row">
+              <div class="col-md-6">
+                <div class="mb-3" id="idField" style="display: none;">
+                  <label for="modalId" class="form-label">ID</label>
+                  <input type="text" class="form-control" id="modalId" readonly>
+                </div>
+                <div class="mb-3">
+                  <label for="modalTitle" class="form-label">Title</label>
+                  <input type="text" class="form-control" id="modalTitle" required>
+                </div>
+                <div class="mb-3">
+                  <label for="modalPrice" class="form-label">Price</label>
+                  <input type="number" class="form-control" id="modalPrice" required>
+                </div>
+                <div class="mb-3">
+                  <label for="modalCategoryId" class="form-label">Category ID</label>
+                  <input type="number" class="form-control" id="modalCategoryId" required>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="mb-3">
+                  <label for="modalDescription" class="form-label">Description</label>
+                  <textarea class="form-control" id="modalDescription" rows="4" required></textarea>
+                </div>
+                <div class="mb-3">
+                  <label for="modalImages" class="form-label">Images (URL, separated by ;)</label>
+                  <textarea class="form-control" id="modalImages" rows="2" required></textarea>
+                </div>
+                <div class="mb-3" id="imagePreviewField">
+                  <img id="modalImagePreview" src="" alt="Preview" class="img-thumbnail" style="width: 100px; height: 100px;">
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+          <button type="button" class="btn btn-primary" id="saveBtn">Lưu thay đổi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    console.log('Script loaded');
+
+    // Dữ liệu sản phẩm từ server
+    const allProducts = <%- JSON.stringify(products) %>;
+    let filteredProducts = [...allProducts];
+    let currentPage = 1;
+    let itemsPerPage = 5;
+    let sortColumn = null;
+    let sortDirection = 'asc';
+
+    // Apply sort to filteredProducts
+    function applySort() {
+      if (!sortColumn) return;
+      filteredProducts.sort((a, b) => {
+        let aVal = a[sortColumn];
+        let bVal = b[sortColumn];
+
+        if (sortColumn === 'title') {
+          aVal = aVal.toLowerCase();
+          bVal = bVal.toLowerCase();
+        }
+
+        if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+        if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    // Sort products
+    function sortProducts(column) {
+      if (sortColumn === column) {
+        sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortColumn = column;
+        sortDirection = 'asc';
+      }
+
+      applySort();
+
+      // Update sort icons
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        const icon = btn.querySelector('i');
+        if (btn.dataset.column === column) {
+          icon.className = sortDirection === 'asc' ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+        } else {
+          icon.className = 'bi bi-chevron-expand';
+        }
+      });
+
+      currentPage = 1;
+      changePage(1);
+    }
+      var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+      var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+      });
+    }
+
+    // Render bảng
+    function renderTable(productsToShow) {
+      const tbody = document.getElementById('productsTableBody');
+      tbody.innerHTML = '';
+      productsToShow.forEach(product => {
+        const row = document.createElement('tr');
+        row.setAttribute('data-bs-toggle', 'tooltip');
+        row.setAttribute('data-bs-placement', 'top');
+        row.setAttribute('title', product.description);
+        row.style.cursor = 'pointer';
+        row.onclick = () => openModal(product);
+        row.innerHTML = `
+          <td>${product.id}</td>
+          <td>${product.title.replace(/`/g, '&#96;')}</td>
+          <td>$${product.price}</td>
+          <td>${product.category.name}</td>
+          <td>
+            ${product.images && product.images.length > 0 ? `<img src="${product.images[0]}" alt="${product.title.replace(/`/g, '&#96;')}" class="img-thumbnail" style="width: 100px; height: 100px;">` : 'No Image'}
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+      initTooltips();
+    }
+
+    // Render pagination
+    function renderPagination() {
+      const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+      const paginationControls = document.getElementById('paginationControls');
+      paginationControls.innerHTML = '';
+
+      if (totalPages <= 1) return;
+
+      // Previous button
+      const prevLi = document.createElement('li');
+      prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+      const prevBtn = document.createElement('button');
+      prevBtn.className = 'page-link';
+      prevBtn.textContent = 'Previous';
+      prevBtn.onclick = () => changePage(currentPage - 1);
+      prevLi.appendChild(prevBtn);
+      paginationControls.appendChild(prevLi);
+
+      // Page numbers
+      for (let i = 1; i <= totalPages; i++) {
+        const pageLi = document.createElement('li');
+        pageLi.className = `page-item ${i === currentPage ? 'active' : ''}`;
+        const pageBtn = document.createElement('button');
+        pageBtn.className = 'page-link';
+        pageBtn.textContent = i;
+        pageBtn.onclick = () => changePage(i);
+        pageLi.appendChild(pageBtn);
+        paginationControls.appendChild(pageLi);
+      }
+
+      // Next button
+      const nextLi = document.createElement('li');
+      nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+      const nextBtn = document.createElement('button');
+      nextBtn.className = 'page-link';
+      nextBtn.textContent = 'Next';
+      nextBtn.onclick = () => changePage(currentPage + 1);
+      nextLi.appendChild(nextBtn);
+      paginationControls.appendChild(nextLi);
+    }
+
+    // Change page
+    function changePage(page) {
+      currentPage = page;
+      const start = (currentPage - 1) * itemsPerPage;
+      const end = start + itemsPerPage;
+      const productsToShow = filteredProducts.slice(start, end);
+      renderTable(productsToShow);
+      renderPagination();
+    }
+
+    // Change items per page
+    document.getElementById('itemsPerPage').addEventListener('change', function() {
+      itemsPerPage = parseInt(this.value);
+      applySort(); // Apply current sort
+      currentPage = 1;
+      changePage(1);
+    });
+
+    // Export to CSV
+    function exportToCSV() {
+      if (filteredProducts.length === 0) {
+        alert('Không có dữ liệu để export!');
+        return;
+      }
+
+      const headers = ['ID', 'Title', 'Price', 'Category', 'Description', 'Images'];
+      const csvRows = [
+        headers.join(','),
+        ...filteredProducts.map(product => [
+          product.id,
+          `"${product.title.replace(/"/g, '""')}"`,
+          product.price,
+          `"${product.category.name.replace(/"/g, '""')}"`,
+          `"${product.description.replace(/"/g, '""').replace(/\n/g, ' ')}"`, // Replace newlines with space
+          `"${product.images.join('; ')}"`
+        ].join(','))
+      ];
+      const csvContent = '\uFEFF' + csvRows.join('\n'); // Add BOM for UTF-8
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      if (link.download !== undefined) {
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', 'products.csv');
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } else {
+        alert('Trình duyệt không hỗ trợ download file.');
+      }
+    }
+
+    // Sort buttons
+    document.querySelectorAll('.sort-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        sortProducts(this.dataset.column);
+      });
+    });
+
+    // Open modal with product details
+    function openModal(product = null) {
+      console.log('openModal called with product:', product);
+      const isEdit = product !== null;
+      document.getElementById('productModalLabel').textContent = isEdit ? 'Chi tiết sản phẩm' : 'Tạo sản phẩm mới';
+      document.getElementById('saveBtn').textContent = isEdit ? 'Lưu thay đổi' : 'Tạo sản phẩm';
+      document.getElementById('idField').style.display = isEdit ? 'block' : 'none';
+      document.getElementById('imagePreviewField').style.display = isEdit ? 'block' : 'none';
+
+      if (isEdit) {
+        document.getElementById('modalId').value = product.id;
+        document.getElementById('modalTitle').value = product.title;
+        document.getElementById('modalPrice').value = product.price;
+        document.getElementById('modalCategoryId').value = product.category.id;
+        document.getElementById('modalDescription').value = product.description;
+        document.getElementById('modalImages').value = product.images.join('; ');
+        document.getElementById('modalImagePreview').src = product.images[0] || '';
+      } else {
+        document.getElementById('modalTitle').value = '';
+        document.getElementById('modalPrice').value = '';
+        document.getElementById('modalCategoryId').value = '';
+        document.getElementById('modalDescription').value = '';
+        document.getElementById('modalImages').value = '';
+      }
+
+      const modal = new bootstrap.Modal(document.getElementById('productModal'));
+      modal.show();
+    }
+
+    // Save changes
+    document.getElementById('saveBtn').addEventListener('click', async function() {
+      const id = document.getElementById('modalId').value;
+      const title = document.getElementById('modalTitle').value;
+      const price = parseFloat(document.getElementById('modalPrice').value);
+      const description = document.getElementById('modalDescription').value;
+      const categoryId = parseInt(document.getElementById('modalCategoryId').value);
+      const images = document.getElementById('modalImages').value.split(';').map(s => s.trim()).filter(s => s);
+
+      const isEdit = id !== '';
+
+      console.log('Data to send:', { title, price, description, categoryId, images, isEdit });
+
+      try {
+        const url = isEdit ? `https://api.escuelajs.co/api/v1/products/${id}` : 'https://api.escuelajs.co/api/v1/products';
+        const method = isEdit ? 'PUT' : 'POST';
+        const body = isEdit ? { title, price, description, images } : { title, price, description, categoryId, images };
+
+        console.log('URL:', url, 'Method:', method, 'Body:', body);
+
+        const response = await fetch(url, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body)
+        });
+
+        console.log('Response status:', response.status, 'Response ok:', response.ok);
+
+        if (response.ok) {
+          const updatedProduct = await response.json();
+          console.log('Updated product:', updatedProduct);
+          if (isEdit) {
+            // Update local data
+            const product = allProducts.find(p => p.id == id);
+            if (product) {
+              product.title = title;
+              product.price = price;
+              product.description = description;
+              product.images = images;
+            }
+          } else {
+            // Add new product
+            allProducts.push(updatedProduct);
+          }
+          filteredProducts = [...allProducts];
+          applySort();
+          changePage(1);
+          bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
+          alert(isEdit ? 'Cập nhật thành công!' : 'Tạo sản phẩm thành công!');
+        } else {
+          const errorText = await response.text();
+          console.log('Error response:', errorText);
+          alert('Lỗi: ' + response.status + ' ' + response.statusText + ' - ' + errorText);
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        alert('Lỗi!');
+      }
+    });
+
+    // Export button
+    document.getElementById('exportBtn').addEventListener('click', exportToCSV);
+
+    // Create button
+    document.getElementById('createBtn').addEventListener('click', () => {
+      console.log('Create button clicked');
+      openModal();
+    });
+
+    // Tìm kiếm
+    document.getElementById('searchInput').addEventListener('input', function() {
+      const filter = this.value.toLowerCase();
+      filteredProducts = allProducts.filter(product => product.title.toLowerCase().includes(filter));
+      applySort(); // Apply current sort to filtered
+      currentPage = 1;
+      changePage(1);
+    });
+
+    // Initial render
+    changePage(1);
+  </script>
+</body>
+</html>
